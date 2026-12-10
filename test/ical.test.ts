@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Feed } from "../src/feeds";
-import { icsToItems } from "../src/ical";
+import { filterUpcoming, icsToItems } from "../src/ical";
 
 const feed: Feed = {
   id: "work",
@@ -20,7 +20,6 @@ function convert(overrides: Partial<Parameters<typeof icsToItems>[2]> = {}) {
     now: new Date("2024-12-02T12:00:00Z"),
     pastDays: 0,
     futureDays: 90,
-    maxItems: 200,
     ...overrides,
   });
 }
@@ -91,13 +90,46 @@ END:VCALENDAR`,
         now: new Date("2024-12-02T12:00:00Z"),
         pastDays: 0,
         futureDays: 30,
-        maxItems: 10,
       },
     );
 
     expect(items).toHaveLength(1);
     expect(items[0]?.description).toContain(
       "<strong>Feed:</strong> Team &lt;Calendar&gt;",
+    );
+  });
+
+  test("records the event end so past events can be filtered", () => {
+    const [standup] = convert();
+
+    expect(standup?.end.toISOString()).toBe("2024-12-02T09:15:00.000Z");
+  });
+
+  test("filterUpcoming drops events that already ended", () => {
+    const upcoming = filterUpcoming(
+      convert(),
+      new Date("2024-12-02T12:00:00Z"),
+    );
+
+    expect(upcoming.map((item) => item.title)).toEqual([
+      "Weekly review",
+      "Weekly review",
+      "Weekly review",
+      "Weekly review",
+      "Christmas",
+    ]);
+  });
+
+  test("filterUpcoming keeps events that are still running", () => {
+    const now = new Date("2024-12-02T12:00:00Z");
+    const items = convert().map((item) =>
+      item.title === "Daily standup & sync"
+        ? { ...item, end: new Date("2024-12-02T13:00:00Z") }
+        : item,
+    );
+
+    expect(filterUpcoming(items, now).map((item) => item.title)).toContain(
+      "Daily standup & sync",
     );
   });
 
@@ -108,10 +140,6 @@ END:VCALENDAR`,
       "<strong>When:</strong> Wed, Dec 25, 2024 (all day)",
     );
     expect(christmas?.link).toBeUndefined();
-  });
-
-  test("caps the number of returned items", () => {
-    expect(convert({ maxItems: 2 })).toHaveLength(2);
   });
 
   test("includes an event that started before the window but is ongoing", () => {
@@ -131,7 +159,6 @@ END:VCALENDAR`,
         now: new Date("2024-12-02T12:00:00Z"),
         pastDays: 0,
         futureDays: 30,
-        maxItems: 10,
       },
     );
 

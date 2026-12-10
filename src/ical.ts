@@ -12,6 +12,7 @@ export type RssItem = {
   description: string;
   guid: string;
   date: Date;
+  end: Date;
   categories: string[];
 };
 
@@ -19,7 +20,6 @@ export type ConvertOptions = {
   now?: Date;
   pastDays: number;
   futureDays: number;
-  maxItems: number;
 };
 
 export type CalendarFeed = {
@@ -184,6 +184,7 @@ export function icsToCalendar(
       description: description.join(""),
       guid,
       date: start,
+      end,
       categories: event.categories ?? [],
     });
   };
@@ -225,7 +226,7 @@ export function icsToCalendar(
   }
 
   items.sort((a, b) => a.date.getTime() - b.date.getTime());
-  return { title: feedTitle, items: items.slice(0, options.maxItems) };
+  return { title: feedTitle, items };
 }
 
 export function icsToItems(
@@ -234,4 +235,8 @@ export function icsToItems(
   options: ConvertOptions,
 ): RssItem[] {
   return icsToCalendar(body, feed, options).items;
+}
+
+export function filterUpcoming(items: RssItem[], now: Date): RssItem[] {
+  return items.filter((item) => item.end.getTime() >= now.getTime());
 }

@@ -61,6 +61,8 @@ https://example.com/other.ics
 | `GET /rss?feed=<id>` | RSS feed for one configured calendar |
 | `GET /json` | Same feed as JSON, for the TRMNL Advanced RSS plugin |
 | `GET /json?feed=<id>` | JSON feed for one configured calendar |
+| `GET /rss?past=show` | Include events that have already ended |
+| `GET /rss?past=hide` | Omit past events, overriding `SHOW_PAST` |
 | `GET /health` | Per-feed cache status as JSON |
 
 Events are expanded for recurring calendars and limited to the configured
@@ -70,6 +72,11 @@ descriptions end with a `Feed:` line naming the source calendar, taken from the
 calendar's `X-WR-CALNAME` when present and the feeds-file name otherwise. With
 `?feed=<id>`, the channel description is that calendar title; the combined feed
 keeps `FEED_DESCRIPTION`.
+Events that have already ended are skipped by default. An event still in
+progress counts as upcoming, so a multi-day conference does not disappear until
+it ends. Set `SHOW_PAST` or add `?past=show` to include past events; `?past=hide`
+overrides `SHOW_PAST` on a single request.
+
 A broken upstream feed is logged and skipped; the rest of the feed is still
 served. If every selected feed failed, `/json` returns `status: "error"` with
 the upstream errors in `message`; `/rss` stays a valid (empty) feed.
@@ -105,6 +112,7 @@ All settings are environment variables (Bun also loads `.env`):
 | `FETCH_TIMEOUT_SECONDS` | `15` | Timeout per upstream request |
 | `WINDOW_PAST_DAYS` | `0` | Include events from this many days back |
 | `WINDOW_FUTURE_DAYS` | `90` | Include events up to this many days ahead |
+| `SHOW_PAST` | `false` | Include events that have already ended |
 | `MAX_ITEMS` | `200` | Maximum items in the feed (RSS and JSON) |
 | `FEED_TITLE` | `Calendar feeds` | RSS channel title |
 | `FEED_DESCRIPTION` | `Upcoming events...` | RSS channel description |

@@ -5,7 +5,6 @@ export type FetchFeedOptions = {
   timeoutMs: number;
   pastDays: number;
   futureDays: number;
-  maxItems: number;
   now?: Date;
   fetchImpl?: typeof fetch;
 };
@@ -40,6 +39,5 @@ export async function fetchFeed(
     now: options.now,
     pastDays: options.pastDays,
     futureDays: options.futureDays,
-    maxItems: options.maxItems,
   });
 }

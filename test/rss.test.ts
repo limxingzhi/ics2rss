@@ -8,6 +8,7 @@ const item: RssItem = {
   description: "<p>Agenda: blockers &amp; status</p>",
   guid: "work:uid-1:2024-12-02T09:00:00.000Z",
   date: new Date("2024-12-02T09:00:00Z"),
+  end: new Date("2024-12-02T09:15:00Z"),
   categories: ["Work & Team"],
 };
 

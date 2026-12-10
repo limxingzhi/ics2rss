@@ -8,6 +8,7 @@ export type Config = {
   fetchTimeoutMs: number;
   windowPastDays: number;
   windowFutureDays: number;
+  showPast: boolean;
   maxItems: number;
   title: string;
   description: string;
@@ -29,6 +30,7 @@ const DEFAULTS = {
   fetchTimeoutSeconds: 15,
   windowPastDays: 0,
   windowFutureDays: 90,
+  showPast: false,
   maxItems: 200,
 };
 
@@ -49,6 +51,20 @@ function readInt(
     throw new ConfigError(`${name} must be between ${min} and ${max}, got ${value}`);
   }
   return value;
+}
+
+function readBool(
+  env: Record<string, string | undefined>,
+  name: string,
+  fallback: boolean,
+): boolean {
+  const raw = env[name]?.trim().toLowerCase();
+  if (!raw) return fallback;
+  if (["1", "true", "yes", "on"].includes(raw)) return true;
+  if (["0", "false", "no", "off"].includes(raw)) return false;
+  throw new ConfigError(
+    `${name} must be a boolean (1/0, true/false), got ${JSON.stringify(env[name])}`,
+  );
 }
 
 function readUrl(
@@ -99,6 +115,7 @@ export function loadConfig(
       0,
       3650,
     ),
+    showPast: readBool(env, "SHOW_PAST", DEFAULTS.showPast),
     maxItems: readInt(env, "MAX_ITEMS", DEFAULTS.maxItems, 1, 5000),
     title: env.FEED_TITLE?.trim() || "Calendar feeds",
     description:

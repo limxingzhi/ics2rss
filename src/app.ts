@@ -2,7 +2,7 @@ import { FeedCache, type FeedSnapshot } from "./cache";
 import type { Config } from "./config";
 import { readFeedsFile, type Feed } from "./feeds";
 import { fetchFeed } from "./fetch";
-import type { RssItem } from "./ical";
+import { filterUpcoming, type RssItem } from "./ical";
 import { renderJson } from "./json";
 import { renderRss, type RenderOptions } from "./rss";
 
@@ -31,6 +31,19 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const PAST_HIDE_VALUES = new Set(["hide", "hidden", "0", "false", "no", "off"]);
+const PAST_SHOW_VALUES = new Set(["show", "visible", "1", "true", "yes", "on"]);
+
+function parsePastFilter(url: URL): boolean | undefined {
+  const raw = url.searchParams.get("past")?.trim().toLowerCase();
+  if (!raw) return undefined;
+  if (PAST_SHOW_VALUES.has(raw)) return true;
+  if (PAST_HIDE_VALUES.has(raw)) return false;
+  throw new Error(
+    `Invalid past filter ${JSON.stringify(raw)}. Use "past=hide" or "past=show".`,
+  );
+}
+
 export function createApp(config: Config, deps: AppDeps = {}): App {
   const now = deps.now ?? (() => new Date());
   const cache = new FeedCache(
@@ -39,7 +52,6 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
         timeoutMs: config.fetchTimeoutMs,
         pastDays: config.windowPastDays,
         futureDays: config.windowFutureDays,
-        maxItems: config.maxItems,
         now: now(),
         fetchImpl: deps.fetchImpl,
       }),
@@ -60,6 +72,16 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
       feeds = await loadFeeds();
     } catch (error) {
       return { ok: false, response: textResponse(errorMessage(error), 500) };
+    }
+
+    let showPast: boolean;
+    try {
+      showPast = parsePastFilter(url) ?? config.showPast;
+    } catch (error) {
+      return {
+        ok: false,
+        response: textResponse(`${errorMessage(error)}\n`, 400),
+      };
     }
 
     const requested = url.searchParams.get("feed")?.trim();
@@ -94,8 +116,9 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
       }
     }
 
-    const items: RssItem[] = snapshots
-      .flatMap((snapshot) => snapshot.items)
+    const collected = snapshots.flatMap((snapshot) => snapshot.items);
+    const visible = showPast ? collected : filterUpcoming(collected, now());
+    const items: RssItem[] = visible
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .slice(0, config.maxItems);
 
@@ -208,7 +231,8 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
             "",
             "GET /rss            combined RSS feed of all configured ICS feeds",
             "GET /rss?feed=<id>  RSS feed for a single configured feed",
-            "GET /json           same feed as JSON (?feed= also supported)",
+            "GET /json           same feed as JSON (?feed= and ?past= also supported)",
+            "GET /rss?past=show  include events that have already ended",
             "GET /health         per-feed status of the cache",
             "",
           ].join("\n"),

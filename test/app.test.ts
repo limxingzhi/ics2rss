@@ -89,7 +89,8 @@ describe("app", () => {
     );
     const xml = await response.text();
     expect(xml).toContain("<title>Test feeds</title>");
-    expect(xml).toContain("Daily standup &amp; sync");
+    expect(xml).toContain("Weekly review");
+    expect(xml).not.toContain("Daily standup &amp; sync");
     expect(countItems(xml)).toBe(3);
     expect(xml).not.toContain("Broken");
   });
@@ -104,6 +105,57 @@ describe("app", () => {
     expect(xml).toContain("<title>Test feeds: Work</title>");
     expect(xml).toContain("<description>Work</description>");
     expect(countItems(xml)).toBe(3);
+  });
+
+  test("hides past items by default and with ?past=hide", async () => {
+    const response = await app.fetch(
+      new Request("http://test/json?past=hide"),
+    );
+
+    expect(response.status).toBe(200);
+    const feed = (await response.json()) as {
+      items: Array<{ title: string }>;
+    };
+    const titles = feed.items.map((item) => item.title);
+
+    expect(titles).not.toContain("Daily standup & sync");
+    expect(titles).toEqual(["Weekly review", "Named event", "Weekly review"]);
+  });
+
+  test("includes past items with ?past=show", async () => {
+    const response = await app.fetch(
+      new Request("http://test/rss?past=show"),
+    );
+
+    expect(response.status).toBe(200);
+    const xml = await response.text();
+    expect(xml).toContain("Daily standup &amp; sync");
+  });
+
+  test("includes past items when SHOW_PAST is set", async () => {
+    const showApp = createApp(
+      loadConfig({
+        FEEDS_FILE: join(dir, "feeds.txt"),
+        CACHE_TTL_SECONDS: "0",
+        SHOW_PAST: "1",
+      }),
+      { now: () => new Date("2024-12-02T12:00:00Z") },
+    );
+    const response = await showApp.fetch(
+      new Request("http://test/rss?feed=work"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Daily standup &amp; sync");
+  });
+
+  test("rejects an unknown past filter", async () => {
+    const response = await app.fetch(
+      new Request("http://test/rss?past=maybe"),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('Use "past=hide"');
   });
 
   test("serves the same feed as JSON for the TRMNL plugin", async () => {
@@ -126,9 +178,7 @@ describe("app", () => {
     expect(feed.title).toBe("Test feeds: Work");
     expect(feed.description).toBe("Work");
     expect(feed.items).toHaveLength(3);
-    expect(feed.items.map((item) => item.title)).toContain(
-      "Daily standup & sync",
-    );
+    expect(feed.items.map((item) => item.title)).toContain("Weekly review");
     expect(feed.items[0]?.pubDate).toMatch(/GMT$/);
     expect(feed.items[0]?.preview_url).toBe("");
   });
@@ -179,7 +229,7 @@ describe("app", () => {
     expect(health.feeds).toHaveLength(3);
 
     const work = health.feeds.find((feed) => feed.id === "work");
-    expect(work?.items).toBe(3);
+    expect(work?.items).toBe(6);
     expect(work?.fetchedAt).not.toBeNull();
     expect(work?.error).toBeNull();
 

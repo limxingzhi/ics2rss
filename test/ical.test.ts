@@ -1,0 +1,110 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Feed } from "../src/feeds";
+import { icsToItems } from "../src/ical";
+
+const feed: Feed = {
+  id: "work",
+  name: "Work",
+  url: "https://example.com/work.ics",
+};
+
+const body = readFileSync(
+  join(import.meta.dir, "fixtures", "basic.ics"),
+  "utf8",
+);
+
+function convert(overrides: Partial<Parameters<typeof icsToItems>[2]> = {}) {
+  return icsToItems(body, feed, {
+    now: new Date("2024-12-02T12:00:00Z"),
+    pastDays: 0,
+    futureDays: 90,
+    maxItems: 200,
+    ...overrides,
+  });
+}
+
+describe("icsToItems", () => {
+  test("converts events in the window, expanding recurrences", () => {
+    const items = convert();
+
+    expect(items.map((item) => item.title)).toEqual([
+      "Daily standup & sync",
+      "Weekly review",
+      "Weekly review",
+      "Weekly review",
+      "Weekly review",
+      "Christmas",
+    ]);
+    expect(items.map((item) => item.date.toISOString())).toEqual([
+      "2024-12-02T09:00:00.000Z",
+      "2024-12-03T15:00:00.000Z",
+      "2024-12-10T15:00:00.000Z",
+      "2024-12-17T15:00:00.000Z",
+      "2024-12-24T15:00:00.000Z",
+      new Date(2024, 11, 25).toISOString(),
+    ]);
+  });
+
+  test("skips cancelled and out-of-window events", () => {
+    const titles = convert().map((item) => item.title);
+    expect(titles).not.toContain("Cancelled meeting");
+    expect(titles).not.toContain("Far future");
+  });
+
+  test("builds item details with times, location, categories and link", () => {
+    const [standup] = convert();
+
+    expect(standup?.guid).toBe(
+      "work:standup@example.com:2024-12-02T09:00:00.000Z",
+    );
+    expect(standup?.link).toBe("https://example.com/events/standup");
+    expect(standup?.categories).toEqual(["Work", "Team"]);
+    expect(standup?.description).toContain(
+      "<p>Agenda:<br>- blockers<br>- status &lt;draft&gt;</p>",
+    );
+    expect(standup?.description).toContain(
+      "<strong>When:</strong> Mon, Dec 2, 2024, 9:00 AM - 9:15 AM (UTC)",
+    );
+    expect(standup?.description).toContain(
+      "<strong>Where:</strong> Room 4",
+    );
+  });
+
+  test("marks all-day events", () => {
+    const christmas = convert().find((item) => item.title === "Christmas");
+
+    expect(christmas?.description).toContain(
+      "<strong>When:</strong> Wed, Dec 25, 2024 (all day)",
+    );
+  });
+
+  test("caps the number of returned items", () => {
+    expect(convert({ maxItems: 2 })).toHaveLength(2);
+  });
+
+  test("includes an event that started before the window but is ongoing", () => {
+    const items = icsToItems(
+      `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:ongoing@example.com
+DTSTAMP:20240101T000000Z
+DTSTART:20241201T000000Z
+DTEND:20241204T000000Z
+SUMMARY:Conference
+END:VEVENT
+END:VCALENDAR`,
+      feed,
+      {
+        now: new Date("2024-12-02T12:00:00Z"),
+        pastDays: 0,
+        futureDays: 30,
+        maxItems: 10,
+      },
+    );
+
+    expect(items.map((item) => item.title)).toEqual(["Conference"]);
+  });
+});

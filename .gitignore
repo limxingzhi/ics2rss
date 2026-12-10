@@ -111,3 +111,6 @@ dist
 
 # TernJS port file
 .tern-port
+
+# ics2rss local feed list (may contain private calendar URLs)
+feeds.txt

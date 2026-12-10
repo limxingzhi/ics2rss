@@ -1,0 +1,19 @@
+{
+  "name": "ics2rss",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "test": "TZ=UTC bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "node-ical": "^0.27.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

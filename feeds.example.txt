@@ -1,0 +1,7 @@
+# One feed per line, as [name|]url.
+# Lines starting with # are ignored.
+# webcal:// URLs (the scheme Apple Calendar uses) are fetched over https.
+
+Work|https://example.com/calendars/work.ics
+Personal|webcal://example.com/calendars/personal.ics
+https://example.com/calendars/other.ics

@@ -70,6 +70,35 @@ describe("icsToItems", () => {
     expect(standup?.description).toContain(
       "<strong>Where:</strong> Room 4",
     );
+    expect(standup?.description).toContain("<strong>Feed:</strong> Work");
+  });
+
+  test("uses the calendar name from X-WR-CALNAME as the feed title", () => {
+    const items = icsToItems(
+      `BEGIN:VCALENDAR
+VERSION:2.0
+X-WR-CALNAME:Team <Calendar>
+BEGIN:VEVENT
+UID:one@example.com
+DTSTAMP:20240101T000000Z
+DTSTART:20241202T090000Z
+DTEND:20241202T100000Z
+SUMMARY:Planning
+END:VEVENT
+END:VCALENDAR`,
+      feed,
+      {
+        now: new Date("2024-12-02T12:00:00Z"),
+        pastDays: 0,
+        futureDays: 30,
+        maxItems: 10,
+      },
+    );
+
+    expect(items).toHaveLength(1);
+    expect(items[0]?.description).toContain(
+      "<strong>Feed:</strong> Team &lt;Calendar&gt;",
+    );
   });
 
   test("marks all-day events", () => {
@@ -78,6 +107,7 @@ describe("icsToItems", () => {
     expect(christmas?.description).toContain(
       "<strong>When:</strong> Wed, Dec 25, 2024 (all day)",
     );
+    expect(christmas?.link).toBeUndefined();
   });
 
   test("caps the number of returned items", () => {

@@ -15,6 +15,28 @@ bun start
 
 Then point your reader at `http://localhost:3000/rss`.
 
+## Docker
+
+```sh
+docker build -t ics2rss .
+docker run --rm -p 3000:3000 \
+  -v "$PWD/feeds.txt:/app/feeds.txt:ro" \
+  ics2rss
+```
+
+Images are published to GitHub Container Registry by
+`.github/workflows/publish.yml` on every push to `main`, tagged `latest` and
+with the build date (`2026-12-10`):
+
+```sh
+docker run --rm -p 3000:3000 \
+  -v "$PWD/feeds.txt:/app/feeds.txt:ro" \
+  ghcr.io/limxingzhi/ics2rss:latest
+```
+
+The image never contains `feeds.txt`; mount it read-only or set `FEEDS_FILE`
+to another path. Other settings are passed with `-e` as usual.
+
 ## Feeds file
 
 The path is set with `FEEDS_FILE` (default `feeds.txt`). One feed per line:
@@ -43,7 +65,11 @@ https://example.com/other.ics
 
 Events are expanded for recurring calendars and limited to the configured
 window. Each item's `pubDate` is the event start, and its `guid` combines the
-feed, event UID, and occurrence start so recurring events stay distinct.
+feed, event UID, and occurrence start so recurring events stay distinct. Item
+descriptions end with a `Feed:` line naming the source calendar, taken from the
+calendar's `X-WR-CALNAME` when present and the feeds-file name otherwise. With
+`?feed=<id>`, the channel description is that calendar title; the combined feed
+keeps `FEED_DESCRIPTION`.
 A broken upstream feed is logged and skipped; the rest of the feed is still
 served. If every selected feed failed, `/json` returns `status: "error"` with
 the upstream errors in `message`; `/rss` stays a valid (empty) feed.

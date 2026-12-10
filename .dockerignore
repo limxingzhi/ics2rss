@@ -1,0 +1,9 @@
+.git
+.github
+.crush
+.env
+.env.*
+node_modules
+test
+feeds.txt
+*.log

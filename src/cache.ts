@@ -1,8 +1,9 @@
 import type { Feed } from "./feeds";
-import type { RssItem } from "./ical";
+import type { CalendarFeed, RssItem } from "./ical";
 
 export type FeedSnapshot = {
   feed: Feed;
+  title?: string;
   items: RssItem[];
   fetchedAt: number;
   error?: string;
@@ -10,7 +11,7 @@ export type FeedSnapshot = {
 
 type Entry = FeedSnapshot & { expiresAt: number };
 
-export type Loader = (feed: Feed) => Promise<RssItem[]>;
+export type Loader = (feed: Feed) => Promise<CalendarFeed>;
 
 function cacheKey(feed: Feed): string {
   return `${feed.id}\u0000${feed.url}`;
@@ -70,9 +71,10 @@ export class FeedCache {
     cached: Entry | undefined,
   ): Promise<Entry> {
     try {
-      const items = await this.loader(feed);
+      const { title, items } = await this.loader(feed);
       const entry: Entry = {
         feed,
+        title,
         items,
         fetchedAt: Date.now(),
         expiresAt: Date.now() + this.ttlMs,
@@ -84,6 +86,7 @@ export class FeedCache {
       const retryTtl = Math.max(0, Math.min(this.failureTtlMs, this.ttlMs));
       const entry: Entry = {
         feed,
+        title: cached?.title,
         items: cached?.items ?? [],
         fetchedAt: cached?.fetchedAt ?? Date.now(),
         error: errorMessage,

@@ -22,6 +22,11 @@ export type ConvertOptions = {
   maxItems: number;
 };
 
+export type CalendarFeed = {
+  title: string;
+  items: RssItem[];
+};
+
 function paramText(value: unknown): string | undefined {
   if (typeof value === "string") return value;
   if (
@@ -102,27 +107,32 @@ function formatWhen(
   return zoneName ? `${times} (${zoneName})` : times;
 }
 
-function eventLink(event: VEvent, feed: Feed): string {
+function eventLink(event: VEvent, feed: Feed): string | undefined {
   const raw = paramText(event.url)?.trim();
-  if (raw) {
-    try {
-      const url = new URL(raw, feed.url);
-      if (url.protocol === "http:" || url.protocol === "https:") {
-        return url.toString();
-      }
-    } catch {
-      // fall back to the feed URL below
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw, feed.url);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return url.toString();
     }
+  } catch {
+    // no usable link for this event
   }
-  return feed.url;
+  return undefined;
 }
 
-export function icsToItems(
+function calendarTitle(parsed: Record<string, unknown>, feed: Feed): string {
+  const calendar = parsed.vcalendar as Record<string, unknown> | undefined;
+  return paramText(calendar?.["WR-CALNAME"])?.trim() || feed.name;
+}
+
+export function icsToCalendar(
   body: string,
   feed: Feed,
   options: ConvertOptions,
-): RssItem[] {
+): CalendarFeed {
   const parsed = ical.sync.parseICS(body);
+  const feedTitle = calendarTitle(parsed, feed);
   const now = options.now ?? new Date();
   const from = new Date(now);
   from.setHours(0, 0, 0, 0);
@@ -166,6 +176,7 @@ export function icsToItems(
         `<p><strong>Organizer:</strong> ${escapeXml(organizer)}</p>`,
       );
     }
+    description.push(`<p><strong>Feed:</strong> ${escapeXml(feedTitle)}</p>`);
 
     items.push({
       title: paramText(event.summary)?.trim() || "(untitled event)",
@@ -213,7 +224,14 @@ export function icsToItems(
     addItem(event, event.start, end, fullDay);
   }
 
-  return items
-    .sort((a, b) => a.date.getTime() - b.date.getTime())
-    .slice(0, options.maxItems);
+  items.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return { title: feedTitle, items: items.slice(0, options.maxItems) };
+}
+
+export function icsToItems(
+  body: string,
+  feed: Feed,
+  options: ConvertOptions,
+): RssItem[] {
+  return icsToCalendar(body, feed, options).items;
 }

@@ -102,7 +102,9 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
     const lastBuildDate = new Date(
       Math.max(now().getTime(), ...snapshots.map((s) => s.fetchedAt)),
     );
-    const single = requested ? selected[0] : undefined;
+    const single =
+      requested && selected.length === 1 ? selected[0] : undefined;
+    const singleTitle = single ? snapshots[0]?.title || single.name : undefined;
 
     return {
       ok: true,
@@ -111,9 +113,8 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
         channel: {
           title: single ? `${config.title}: ${single.name}` : config.title,
           link: config.link,
-          description: single
-            ? `${config.description} Showing: ${single.name}.`
-            : config.description,
+          description:
+            single && singleTitle ? singleTitle : config.description,
           selfUrl: url.toString(),
         },
         items,

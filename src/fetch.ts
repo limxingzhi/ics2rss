@@ -1,5 +1,5 @@
 import type { Feed } from "./feeds";
-import { icsToItems, type RssItem } from "./ical";
+import { icsToCalendar, type CalendarFeed } from "./ical";
 
 export type FetchFeedOptions = {
   timeoutMs: number;
@@ -13,7 +13,7 @@ export type FetchFeedOptions = {
 export async function fetchFeed(
   feed: Feed,
   options: FetchFeedOptions,
-): Promise<RssItem[]> {
+): Promise<CalendarFeed> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const response = await fetchImpl(feed.url, {
     headers: {
@@ -36,7 +36,7 @@ export async function fetchFeed(
     );
   }
 
-  return icsToItems(body, feed, {
+  return icsToCalendar(body, feed, {
     now: options.now,
     pastDays: options.pastDays,
     futureDays: options.futureDays,

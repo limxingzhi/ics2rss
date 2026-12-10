@@ -11,6 +11,18 @@ const fixture = readFileSync(
   "utf8",
 );
 
+const namedCalendar = `BEGIN:VCALENDAR
+VERSION:2.0
+X-WR-CALNAME:Team <Calendar>
+BEGIN:VEVENT
+UID:named@example.com
+DTSTAMP:20240101T000000Z
+DTSTART:20241205T090000Z
+DTEND:20241205T100000Z
+SUMMARY:Named event
+END:VEVENT
+END:VCALENDAR`;
+
 let upstream: ReturnType<typeof Bun.serve>;
 let dir: string;
 let app: App;
@@ -26,6 +38,11 @@ beforeAll(async () => {
           headers: { "content-type": "text/calendar" },
         });
       }
+      if (path === "/named.ics") {
+        return new Response(namedCalendar, {
+          headers: { "content-type": "text/calendar" },
+        });
+      }
       if (path === "/broken.ics") {
         return new Response("nope", { status: 500 });
       }
@@ -38,7 +55,7 @@ beforeAll(async () => {
   const feedsFile = join(dir, "feeds.txt");
   await writeFile(
     feedsFile,
-    `Work|${base}/work.ics\nBroken|${base}/broken.ics\n`,
+    `Work|${base}/work.ics\nNamed|${base}/named.ics\nBroken|${base}/broken.ics\n`,
   );
 
   const config = loadConfig({
@@ -85,6 +102,7 @@ describe("app", () => {
     expect(response.status).toBe(200);
     const xml = await response.text();
     expect(xml).toContain("<title>Test feeds: Work</title>");
+    expect(xml).toContain("<description>Work</description>");
     expect(countItems(xml)).toBe(3);
   });
 
@@ -100,11 +118,13 @@ describe("app", () => {
     const feed = (await response.json()) as {
       status: string;
       title: string;
+      description: string;
       items: Array<{ title: string; pubDate: string; preview_url: string }>;
     };
 
     expect(feed.status).toBe("success");
     expect(feed.title).toBe("Test feeds: Work");
+    expect(feed.description).toBe("Work");
     expect(feed.items).toHaveLength(3);
     expect(feed.items.map((item) => item.title)).toContain(
       "Daily standup & sync",
@@ -119,7 +139,26 @@ describe("app", () => {
     );
 
     expect(response.status).toBe(404);
-    expect(await response.text()).toContain("Available feeds: work, broken");
+    expect(await response.text()).toContain(
+      "Available feeds: work, named, broken",
+    );
+  });
+
+  test("uses the calendar name as the channel description", async () => {
+    const response = await app.fetch(
+      new Request("http://test/json?feed=named"),
+    );
+
+    expect(response.status).toBe(200);
+    const feed = (await response.json()) as {
+      title: string;
+      description: string;
+      items: Array<{ title: string }>;
+    };
+
+    expect(feed.title).toBe("Test feeds: Named");
+    expect(feed.description).toBe("Team <Calendar>");
+    expect(feed.items.map((item) => item.title)).toEqual(["Named event"]);
   });
 
   test("reports per-feed health", async () => {
@@ -137,7 +176,7 @@ describe("app", () => {
 
     expect(response.status).toBe(200);
     expect(health.status).toBe("degraded");
-    expect(health.feeds).toHaveLength(2);
+    expect(health.feeds).toHaveLength(3);
 
     const work = health.feeds.find((feed) => feed.id === "work");
     expect(work?.items).toBe(3);

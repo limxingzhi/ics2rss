@@ -216,6 +216,8 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
       });
     }
 
+    console.log(`ics2rss: ${method} ${url.pathname}${url.search}`);
+
     try {
       let response: Response;
       if (url.pathname === "/rss") {

@@ -14,6 +14,7 @@ export async function fetchFeed(
   options: FetchFeedOptions,
 ): Promise<CalendarFeed> {
   const fetchImpl = options.fetchImpl ?? fetch;
+  console.log(`ics2rss: fetching ${feed.url}`);
   const response = await fetchImpl(feed.url, {
     headers: {
       accept: "text/calendar, text/plain;q=0.9, */*;q=0.8",

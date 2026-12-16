@@ -4,6 +4,7 @@ import { readFeedsFile, type Feed } from "./feeds";
 import { fetchFeed } from "./fetch";
 import { filterUpcoming, type RssItem } from "./ical";
 import { renderJson } from "./json";
+import { error as logError, log, warn } from "./log";
 import { renderRss, type RenderOptions } from "./rss";
 
 export type AppDeps = {
@@ -111,7 +112,7 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
     for (const snapshot of snapshots) {
       if (snapshot.error) {
         const message = `${snapshot.feed.name} (${snapshot.feed.url}): ${snapshot.error}`;
-        console.warn(`ics2rss: ${message}`);
+        warn(`ics2rss: ${message}`);
         errors.push(message);
       }
     }
@@ -216,7 +217,7 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
       });
     }
 
-    console.log(`ics2rss: ${method} ${url.pathname}${url.search}`);
+    log(`ics2rss: ${method} ${url.pathname}${url.search}`);
 
     try {
       let response: Response;
@@ -252,7 +253,7 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
       }
       return response;
     } catch (error) {
-      console.error("ics2rss: unhandled request error:", error);
+      logError(`ics2rss: unhandled request error: ${errorMessage(error)}`);
       return textResponse("Internal Server Error\n", 500);
     }
   }
